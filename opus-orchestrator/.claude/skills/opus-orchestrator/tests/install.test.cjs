@@ -165,12 +165,12 @@ test('an invalid source skill is refused before anything is written', () => {
   assert.ok(!fs.existsSync(proj));
 });
 
-test('the shipped skill validates and reports version 1.1.0', () => {
+test('the shipped skill validates and reports version 1.1.1', () => {
   const r = spawnSync(process.execPath, [INSTALL, '--validate'], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stdout + r.stderr);
-  assert.match(r.stdout, /is a valid opus-orchestrator skill directory \(version 1\.1\.0\)/);
+  assert.match(r.stdout, /is a valid opus-orchestrator skill directory \(version 1\.1\.1\)/);
   const v = spawnSync(process.execPath, [path.resolve(__dirname, '..', 'scripts', 'oo.cjs'), 'version'], { encoding: 'utf8', env: { ...process.env, OPUS_ORCH_PROJECT_DIR: tmp() } });
-  assert.match(v.stdout, /^opus-orchestrator 1\.1\.0$/m);
+  assert.match(v.stdout, /^opus-orchestrator 1\.1\.1$/m);
 });
 
 test('identical existing agent file is not a conflict', () => {
