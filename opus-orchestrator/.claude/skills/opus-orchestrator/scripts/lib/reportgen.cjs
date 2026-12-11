@@ -239,7 +239,14 @@ function finalReport(run, tasks, { now, budgetCheck } = {}) {
   if (usage.tokens_measured !== true) lim.push('Token usage was not measured.');
   if (overall !== 'COMPLETE') lim.push(`Not every task completed: ${list.filter((t) => t.status !== 'COMPLETED').map((t) => `${t.task_id} (${t.status})`).join(', ') || 'no tasks'}.`);
   if (!run.delivered && run.workspace && run.workspace.strategy === 'worktree') lim.push('The integration branch has not been delivered to the user branch.');
+  else if (!run.delivered) lim.push('The run has not been delivered: oo deliver has not confirmed that every integrated file still holds its verified content.');
   L.push(lim.length ? lim.map((x) => `- ${x}`).join('\n') : '- None recorded.', '');
+
+  // Recorded decisions can change the result after the last verification (user approvals,
+  // edits made outside a task, refused deliveries), so the reader sees them here.
+  L.push('## Decisions', '');
+  const decisions = Array.isArray(run.decisions) ? run.decisions : [];
+  L.push(decisions.length ? decisions.map((d) => `- ${d.ts || ''} ${String(d.text || '').replace(/\s+/g, ' ').trim()}`).join('\n') : '- None recorded.', '');
 
   L.push('## Risks', '');
   const risks = [];

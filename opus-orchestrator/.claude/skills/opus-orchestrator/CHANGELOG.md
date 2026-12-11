@@ -2,6 +2,11 @@
 
 Improvement proposals that you approve and apply add their own entries below, with the change, the rationale, the evidence and the rollback command.
 
+## Unreleased
+
+- Shared-workspace `oo deliver` refused when a later task in the same run legitimately edited a file an earlier task had integrated (for example a follow-up task rewriting one section). Each file is now checked against the content its last verified integration recorded; a change after that integration still refuses delivery. Test: `tests/oo-lifecycle.test.cjs`.
+- The final report hid the run's recorded decisions (user approvals, edits made outside a task, refused deliveries) and, in a shared workspace, did not say the run was undelivered. It now has a `Decisions` section and lists an undelivered shared run under Limitations. Test: `tests/oo-units.test.cjs`.
+
 ## 1.1.0 - 2026-11-22 - security and correctness repairs after the 1.0.0 audit
 
 Every repair has regression tests that drive the real `oo` command line on temporary git repositories and worktrees (`tests/lock.test.cjs`, `tests/candidate.test.cjs`, `tests/review-fixes.test.cjs` and updated suites); the agents in them are simulated.
