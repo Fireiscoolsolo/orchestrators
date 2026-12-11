@@ -149,4 +149,9 @@ test('reportgen prints a dollar cost only when a measured cost was recorded', ()
   assert.match(r.text, /- A-001 t: verification FAILED/);
   assert.match(r.text, /## Verified tasks\n\nNone\./);
   assert.doesNotMatch(r.text, /\$/);
+  assert.match(r.text, /- The run has not been delivered: oo deliver has not confirmed/);
+  assert.match(r.text, /## Decisions\n\n- None recorded\./);
+  const withDecisions = reportgen.finalReport({ ...run, delivered: true, decisions: [{ ts: 't1', text: 'oo deliver refused for\nA-001' }] }, tasks, { now: 'n' });
+  assert.match(withDecisions.text, /## Decisions\n\n- t1 oo deliver refused for A-001/);
+  assert.doesNotMatch(withDecisions.text, /has not been delivered/);
 });

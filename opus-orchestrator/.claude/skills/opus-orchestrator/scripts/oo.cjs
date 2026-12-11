@@ -2865,12 +2865,20 @@ function cmdDeliver(env, a) {
       }
       sha = ws.integration_head;
     } else {
-      const changed = [];
+      // A later task's verified integration of the same file supersedes an earlier one, so each
+      // file must still hold the content its last integration recorded.
+      const last = new Map(); // path -> {content, task_id, at}
       for (const t of ctx.tasks.filter((x) => x.status === 'COMPLETED')) {
-        const files = t.evidence && t.evidence.integration && t.evidence.integration.files;
-        if (!files) continue;
-        const intact = sharedCandidateIntact(ctx, { files });
-        if (!intact.ok) changed.push(`${t.task_id}: ${intact.problem || intact.changed.join(', ')}`);
+        const integ = t.evidence && t.evidence.integration;
+        for (const [f, content] of Object.entries((integ && integ.files) || {})) {
+          const prev = last.get(f);
+          if (!prev || String(integ.run_at || '') >= prev.at) last.set(f, { content, task_id: t.task_id, at: String(integ.run_at || '') });
+        }
+      }
+      const changed = [];
+      for (const [f, rec] of [...last].sort((x, y) => (x[0] < y[0] ? -1 : 1))) {
+        const intact = sharedCandidateIntact(ctx, { files: { [f]: rec.content } });
+        if (!intact.ok) changed.push(`${rec.task_id}: ${intact.problem || f}`);
       }
       if (changed.length) {
         refuse('nothing delivered: files changed after their integration', changed, 'find out what changed them (oo never reverts anything); re-run the affected tasks (oo reopen <ID> --reason <text> --user-authorized) or ask the user');

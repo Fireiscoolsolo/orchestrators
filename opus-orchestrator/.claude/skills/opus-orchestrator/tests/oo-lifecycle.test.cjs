@@ -22,6 +22,33 @@ function stepper(p) {
   };
 }
 
+/** Plans A then B, both writing shared.txt, and runs both to COMPLETED. */
+function twoWritersOfOneFile(title) {
+  const p = H.project();
+  p.ok(['init', title]);
+  const shared = { authorized_files: ['shared.txt'], verification_commands: [H.existsCmd('shared.txt')] };
+  p.plan([H.spec('A-001', shared), H.spec('B-001', { ...shared, dependencies: ['A-001'] })]);
+  for (const [id, text] of [['A-001', 'A\n'], ['B-001', 'B\n']]) {
+    assert.match(p.ok(['next']), new RegExp(`=== ${id} `));
+    p.ok(['started', id]);
+    p.write('shared.txt', text);
+    p.ok(['result', id, '--stdin', '--verify'], { input: H.report(id, { files: ['shared.txt'] }) });
+    assert.match(p.ok(['review', id, '--stdin', '--integrate'], { input: H.review(id) }), new RegExp(`INTEGRATED: ${id} -> COMPLETED`));
+  }
+  return p;
+}
+
+test('simulated-agent: shared deliver accepts a file a later task re-integrated, and refuses a change after the last integration', () => {
+  let p = twoWritersOfOneFile('Later task edits the same file');
+  assert.match(p.ok(['deliver']), /DELIVERED: shared workspace/);
+  assert.equal(p.runRecord().delivered, true);
+
+  p = twoWritersOfOneFile('Outside edit after the last integration');
+  p.write('shared.txt', 'edited by hand\n');
+  assert.match(p.refused(['deliver']), /files changed after their integration[\s\S]*B-001: shared\.txt/);
+  assert.equal(p.runRecord().delivered, false);
+});
+
 test('simulated-agent: two independent tasks and one dependent task reach COMPLETED; the dependent waits for both', () => {
   const p = H.project();
   p.ok(['init', 'Three files, one depending on the other two']);
