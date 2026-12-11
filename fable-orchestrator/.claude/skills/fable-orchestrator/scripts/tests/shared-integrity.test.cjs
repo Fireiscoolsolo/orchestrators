@@ -186,6 +186,36 @@ test('shared integration rejects same-size content drift after review even when 
   assert.equal(fs.existsSync(path.join(f.root, 'src/should-not-run')), false);
 });
 
+test('shared final delivery accepts a file a later task re-integrated', () => {
+  const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'fo-shared-chain-')));
+  write(path.join(root, 'src/a.js'), 'module.exports = 1;\n');
+  const runDir = /run_dir: (.+)/.exec(ok(root, ['init', '--stdin'], 'Two tasks edit one helper'))[1].trim();
+  const state = () => JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'));
+  const contract = (id, deps) => ({
+    task_id: id, title: `Edit helper ${id}`, objective: 'Edit the helper', priority: 'medium',
+    dependencies: deps, complexity_score: 2, risk_level: 'low', file_scope: ['src/'],
+    acceptance_criteria: ['helper satisfies checks'], verification: ['execute checks'], verification_commands: ['node -e "process.exit(0)"'],
+  });
+  ok(root, ['plan', '--stdin'], `${yaml.dump(contract('S-001', []))}---\n${yaml.dump(contract('S-002', ['S-001']))}`);
+  for (const [id, value] of [['S-001', 2], ['S-002', 3]]) {
+    const spec = JSON.parse(ok(root, ['next', '--json'])).specs.find((s) => s.task_id === id);
+    write(path.join(root, 'src/a.js'), `module.exports = ${value};\n`);
+    ok(root, ['report', id, '--stdin'], yaml.dump({
+      task_id: id, attempt_id: spec.attempt_id, status: 'implemented', summary: 'Edited helper',
+      files_changed: ['src/a.js'], verification: { tests_run: false, tests_passed: null, build_passed: null }, known_issues: [],
+    }));
+    assert.match(ok(root, ['verify', id]), /-> REVIEWING/);
+    ok(root, ['review', id, '--stdin'], yaml.dump({
+      task_id: id, reviewer: 'orchestrator', verdict: 'approve', candidate_snapshot: state().tasks[id].verified_snapshot_id,
+      criteria: [{ met: true, evidence: 'read the helper and the check output' }], findings: [],
+    }));
+    assert.match(ok(root, ['integrate', id]), /-> COMPLETED/);
+  }
+  assert.match(ok(root, ['deliver']), /DELIVERY: in_place/);
+  assert.equal(state().delivery.verified, true);
+  assert.equal(state().phase, 'DELIVERED');
+});
+
 test('shared final delivery refuses changes after integration and preserves those changes', () => {
   const f = fixture();
   f.report();
