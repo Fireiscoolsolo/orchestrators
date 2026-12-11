@@ -5,7 +5,7 @@
 | Project | Status |
 | --- | --- |
 | [Fable Orchestrator](fable-orchestrator/README.md) | Experimental v1.2.0 |
-| [Opus Orchestrator](opus-orchestrator/README.md) | Experimental v1.1.0 |
+| [Opus Orchestrator](opus-orchestrator/README.md) | Experimental v1.1.1 |
 | Sonnet Orchestrator | Planned for `sonnet-orchestrator/` |
 
 Each orchestrator installs independently from its own directory. See the [Fable validation report](fable-orchestrator/VALIDATION.md), [security boundaries](fable-orchestrator/SECURITY.md), and [remaining limitations](fable-orchestrator/LIMITATIONS.md). Licensed under the [MIT License](LICENSE); each project folder includes the same license.

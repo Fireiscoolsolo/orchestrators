@@ -281,9 +281,9 @@ test('observe, learn and proposals work end to end; a proposal is applied only a
 
   p.ok(['proposals', 'approve', id, '--by', 'user']);
   out = p.ok(['proposals', 'apply', id]);
-  assert.match(out, /APPLIED: .*config\/routing\.yaml changed; backup history\/1\.1\.0\/config\/routing\.yaml; VERSION 1\.1\.0 -> 1\.1\.1/);
+  assert.match(out, /APPLIED: .*config\/routing\.yaml changed; backup history\/1\.1\.1\/config\/routing\.yaml; VERSION 1\.1\.1 -> 1\.1\.2/);
   assert.equal(yaml.parse(fs.readFileSync(routingFile, 'utf8')).routing.heuristic_expected_attempts.haiku['3-4'], 2);
-  assert.equal(fs.readFileSync(path.join(skill, 'VERSION'), 'utf8').trim(), '1.1.1');
+  assert.equal(fs.readFileSync(path.join(skill, 'VERSION'), 'utf8').trim(), '1.1.2');
   p.ok(['proposals', 'rollback', id]);
   assert.ok(fs.readFileSync(routingFile).equals(original), 'rollback restores the file byte for byte');
   assert.match(p.ok(['proposals', 'list']), new RegExp(`${id} rolled_back`));

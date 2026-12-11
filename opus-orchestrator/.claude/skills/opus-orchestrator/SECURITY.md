@@ -1,6 +1,6 @@
 # Security model of opus-orchestrator
 
-What `oo` enforces, what it only screens for, and what it cannot protect against. It applies to version 1.1.0, whose repairs are listed in `CHANGELOG.md`.
+What `oo` enforces, what it only screens for, and what it cannot protect against. It applies to version 1.1.1; the 1.1.0 repairs are listed in `CHANGELOG.md`.
 
 ## What is trusted
 

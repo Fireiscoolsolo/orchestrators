@@ -1,6 +1,6 @@
 # Opus Orchestrator
 
-Version 1.1.0, released in the Orchestrators collection.
+Version 1.1.1. The latest published release in the Orchestrators collection is 1.1.0.
 
 See the [installation instructions, usage, verification status, and limitations](.claude/skills/opus-orchestrator/README.md). The skill directory contains its scripts, five agent definitions, configuration, templates, tests, and deterministic demonstration fixtures.
 
