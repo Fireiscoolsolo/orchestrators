@@ -2,6 +2,15 @@
 
 Improvement proposals that you approve and apply add their own entries below, with the change, the rationale, the evidence and the rollback command.
 
+## 1.1.2 - 2026-12-14 - reviews of research tasks
+
+Found in a real research-heavy planning run (shared workspace, no git), where research on terms of service and ban risk was approved without an independent reviewer and the one reviewer that ran had nothing to read.
+
+- Reviewers of a task that changed no file (research) got an evidence file holding only its header, so they rejected work they could not see. The pinned evidence now holds the worker's hand-back: the result report oo recorded and any `.opus-inbox/reports/` file the worker named in it, with the same protected-path and 2 MB rules. If nothing can be included, `oo review-package` refuses instead of sending a blank file. Tests: `tests/review-fixes.test.cjs`.
+- Research that later tasks build on was gated only by the orchestrator below complexity 5. `independent_review.roles` in `config/verification.yaml` now triggers an independent review by role: `[research-worker]` in balanced, thorough and maximum, none in fast (routing reason `rule review_role_<role>`). Config validation checks the key. Tests: `tests/routing.test.cjs`, `tests/config.test.cjs`.
+- The final report printed "review rounds 0" for reviewed tasks, which read as "never reviewed". It now prints `reviews <n> (independent <k>)` and `correction rounds <n>`. Test: `tests/reports.test.cjs`.
+- A verification command that reads an absolute path outside the project (for example a session scratchpad) records evidence nobody can reproduce later. `oo plan` now warns, naming the task and the path; the plan is still accepted. Tests: `tests/spec.test.cjs`, `tests/oo-cli.test.cjs`.
+
 ## 1.1.1 - 2026-12-11 - shared delivery and final report fixes
 
 - Shared-workspace `oo deliver` refused when a later task in the same run legitimately edited a file an earlier task had integrated (for example a follow-up task rewriting one section). Each file is now checked against the content its last verified integration recorded; a change after that integration still refuses delivery. Test: `tests/oo-lifecycle.test.cjs`.

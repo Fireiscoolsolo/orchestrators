@@ -40,14 +40,16 @@ The changed files of a task must lie inside `authorized_files` (files, directori
 
 `--mode` selects one row. `max_parallel` caps workers; `independent_review` says which tasks need a separate reviewer; `regression` and `final_audit` say when the regression command runs; `reviewers_high_risk` is the number of approving independent reviews a high-risk task needs.
 
-| Mode | max_parallel | Independent review when complexity is at least ... or risk is in ... | regression | final_audit | reviewers_high_risk |
+| Mode | max_parallel | Independent review when complexity is at least ... or risk is in ... or role is in ... | regression | final_audit | reviewers_high_risk |
 |---|---|---|---|---|---|
-| fast | 3 | 11 (never reached), high | never | false | 1 |
-| balanced (default) | no cap | 5, high | risky | false | 1 |
-| thorough | no cap | 3, medium or high | always | true | 1 |
-| maximum | no cap | 1 (every task), low, medium or high | always | true | 2 |
+| fast | 3 | 11 (never reached), high, no role | never | false | 1 |
+| balanced (default) | no cap | 5, high, research-worker | risky | false | 1 |
+| thorough | no cap | 3, medium or high, research-worker | always | true | 1 |
+| maximum | no cap | 1 (every task), low, medium or high, research-worker | always | true | 2 |
 
-Further rules that apply in every mode: a `security_sensitive` task always gets an independent review; work the orchestrator does itself always gets one; `execution.independent_verification: false` removes the complexity and risk triggers for low-risk tasks. A verification that is not run is not claimed: the final report lists a task as verified only when a passed verification is recorded.
+The roles column is `independent_review.roles` in `config/verification.yaml`. `research-worker` is listed because later tasks build on research findings, so a wrong finding spreads; the routing reason is `rule review_role_<role>`. A reviewer of a task that changed no file (research) gets the worker's hand-back pinned in its evidence file: the result report oo recorded and any `.opus-inbox/reports/` file the worker named in it. If none of that can be read, `oo review-package` refuses rather than send an empty evidence file.
+
+Further rules that apply in every mode: a `security_sensitive` task always gets an independent review; work the orchestrator does itself always gets one; `execution.independent_verification: false` removes the complexity, risk and role triggers for low-risk tasks. A verification that is not run is not claimed: the final report lists a task as verified only when a passed verification is recorded.
 
 Depth of the orchestrator's own work by mode (in `SKILL.md`): fast reads the diff and the evidence; balanced reads every diff against every criterion; thorough adds edge cases, the wider test suite and regression and integration judgment at every gate; maximum adds `security_sensitive` marking and a read-only `security` task.
 

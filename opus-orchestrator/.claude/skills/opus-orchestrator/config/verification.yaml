@@ -16,7 +16,8 @@ verification:
     - "**/__pycache__/"
     - "**/*.pyc"
   # Each mode has: max_parallel (cap on workers, null = no cap), independent_review
-  # (min_complexity and the risks that trigger a separate reviewer), regression
+  # (min_complexity, the risks and the roles that trigger a separate reviewer; research-worker is
+  # listed because later tasks build on its findings), regression
   # (never, risky or always), final_audit (whole-run audit at the end), and
   # reviewers_high_risk (number of independent reviewers for high-risk tasks).
   modes:
@@ -25,6 +26,7 @@ verification:
       independent_review:
         min_complexity: 11
         risks: [high]
+        roles: []
       regression: never
       final_audit: false
       reviewers_high_risk: 1
@@ -33,6 +35,7 @@ verification:
       independent_review:
         min_complexity: 5
         risks: [high]
+        roles: [research-worker]
       regression: risky
       final_audit: false
       reviewers_high_risk: 1
@@ -41,6 +44,7 @@ verification:
       independent_review:
         min_complexity: 3
         risks: [medium, high]
+        roles: [research-worker]
       regression: always
       final_audit: true
       reviewers_high_risk: 1
@@ -49,6 +53,7 @@ verification:
       independent_review:
         min_complexity: 1
         risks: [low, medium, high]
+        roles: [research-worker]
       regression: always
       final_audit: true
       reviewers_high_risk: 2

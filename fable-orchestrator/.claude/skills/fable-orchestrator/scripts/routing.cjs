@@ -12,10 +12,10 @@ const ROLE_MIN_TIER = { 'review-worker': 1, 'debug-worker': 1, 'integration-work
 const READ_ONLY_ROLES = ['research-worker', 'review-worker'];
 
 const MODES = {
-  fast: { parallel_cap: 3, regression: 'never', description: 'essential verification, orchestrator review, conservative parallelism' },
-  balanced: { parallel_cap: 20, regression: 'risky', description: 'structured specs, adaptive routing, relevant tests, orchestrator review' },
-  thorough: { parallel_cap: 20, regression: 'always', description: 'broader tests, independent review for complex changes, regression at every integration' },
-  maximum: { parallel_cap: 20, regression: 'always', description: 'independent review for every change, dual review for high-risk work, full final audit' },
+  fast: { parallel_cap: 3, regression: 'never', description: 'essential verification, orchestrator review, conservative parallelism; independent review only for high-risk or security-sensitive work, research included' },
+  balanced: { parallel_cap: 20, regression: 'risky', description: 'structured specs, adaptive routing, relevant tests, orchestrator review; independent review for high-risk, security-sensitive or complexity >= 7 work and for research whose risk is above low' },
+  thorough: { parallel_cap: 20, regression: 'always', description: 'broader tests, independent review for complexity >= 5 or risk above low (research included), regression at every integration' },
+  maximum: { parallel_cap: 20, regression: 'always', description: 'independent review for every task including research, dual review for high-risk work, full final audit' },
 };
 
 /** Each factor is scored 0-3; the sum (0-24) maps linearly onto 1-10. */
@@ -28,13 +28,15 @@ function scoreFromFactors(factors) {
 const bandOf = (score) => (score <= 2 ? 'light' : score <= 4 ? 'standard' : score <= 6 ? 'capable' : score <= 8 ? 'lead' : 'lead_oversight');
 
 function reviewPolicy(contract, mode, role) {
-  if (READ_ONLY_ROLES.includes(role)) return { independent: 0, perspectives: [], reason: 'read-only task: orchestrator review of findings' };
+  // Research is reviewed like other work (later decisions build on its findings); reviewing a review adds nothing.
+  if (role === 'review-worker') return { independent: 0, perspectives: [], reason: 'review task: orchestrator review of the review' };
   const risky = contract.security_sensitive || contract.risk_level === 'high';
   const score = contract.complexity_score;
   let independent = 0;
   let reason = 'orchestrator review';
   if (mode === 'fast' && risky) { independent = 1; reason = 'fast mode: independent review only for high-risk or security-sensitive work'; }
   if (mode === 'balanced' && (risky || score >= 7)) { independent = 1; reason = 'balanced mode: independent review for high-risk, security-sensitive or complexity >= 7'; }
+  if (mode === 'balanced' && !independent && role === 'research-worker' && contract.risk_level !== 'low') { independent = 1; reason = 'balanced mode: independent review for research whose risk is above low, because later decisions build on its findings'; }
   if (mode === 'thorough' && (risky || score >= 5 || contract.risk_level !== 'low')) { independent = 1; reason = 'thorough mode: independent review for complexity >= 5 or risk above low'; }
   if (mode === 'maximum') { independent = risky ? 2 : 1; reason = risky ? 'maximum mode: two independent perspectives for high-risk work' : 'maximum mode: independent review for every change'; }
   if (role === 'orchestrator' && independent < 1) { independent = 1; reason = 'orchestrator-implemented work is never self-approved'; }

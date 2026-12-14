@@ -445,3 +445,17 @@ test('verify_results.cjs picks the matching spec from a multi-document file and 
     assert.equal(cli(['bogus', res, '--spec', spec]).status, 2);
   });
 });
+
+test('the final report counts recorded reviews apart from correction rounds', () => {
+  const reportgen = require('../scripts/lib/reportgen.cjs');
+  const run = { run_id: 'r', objective: 'o', usage: { cost_measured: false }, workspace: { strategy: 'shared' } };
+  const reviews = [{ reviewer: 'opus-reviewer', independent: true, verdict: 'approve' }, { reviewer: 'orchestrator', independent: false, verdict: 'approve' }];
+  const tasks = [
+    { task_id: 'R-001', title: 'research', status: 'COMPLETED', attempts: 1, review_round: 0, evidence: { reviews } },
+    { task_id: 'D-001', title: 'docs', status: 'COMPLETED', attempts: 2, review_round: 1, evidence: { reviews: [] } },
+  ];
+  const text = reportgen.finalReport(run, tasks, { now: 'n' }).text;
+  assert.match(text, /- R-001 research: [^\n]*; reviews 2 \(independent 1\); correction rounds 0; attempts 1/);
+  assert.match(text, /- D-001 docs: [^\n]*; reviews 0 \(independent 0\); correction rounds 1; attempts 2/);
+  assert.doesNotMatch(text, /review rounds/);
+});

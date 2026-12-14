@@ -202,3 +202,14 @@ test('route is pure and prints no price or probability', () => {
   assert.equal(JSON.stringify([c, sp]), before);
   assert.ok(!/\$|usd|probabilit|%/i.test(r.reasons.join(' ')));
 });
+
+test('research-worker tasks get an independent review in balanced mode by role, not in fast mode (shipped config)', () => {
+  const shipped = require('../scripts/lib/config.cjs').loadConfig();
+  const research = spec({ kind: 'research', complexity: 4, risk: 'low' });
+  const balanced = R.route(research, shipped, null, 'balanced');
+  assert.equal(balanced.role, 'research-worker');
+  assert.equal(balanced.independent_review, true);
+  assert.ok(balanced.reasons.includes('rule review_role_research-worker: mode balanced requires independent review for role research-worker'));
+  assert.equal(R.route(research, shipped, null, 'fast').independent_review, false);
+  assert.equal(R.route(spec({ complexity: 4, risk: 'low' }), shipped, null, 'balanced').independent_review, false, 'other roles are unchanged');
+});

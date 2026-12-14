@@ -143,6 +143,10 @@ function route(spec, config, stats = null, mode = 'balanced') {
   if (ir.min_complexity != null && complexity >= ir.min_complexity) independent = true;
   if (Array.isArray(ir.risks) && ir.risks.includes(risk)) independent = true;
   if (independent) reasons.push(`rule review_mode_${mode}: mode ${mode} requires independent review for this task`);
+  if (Array.isArray(ir.roles) && ir.roles.includes(role)) {
+    independent = true;
+    reasons.push(`rule review_role_${role}: mode ${mode} requires independent review for role ${role}`);
+  }
   const ev = config.execution && config.execution.independent_verification;
   if (ev === false && risk === 'low') {
     independent = false;

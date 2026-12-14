@@ -42,13 +42,13 @@ test('shipped files merge to DEFAULTS except routing.roles', () => {
   }
 });
 
-test('independent-review thresholds: balanced 5 and thorough 3 in DEFAULTS and verification.yaml, risks unchanged', () => {
+test('independent-review thresholds: balanced 5 and thorough 3 in DEFAULTS and verification.yaml, risks unchanged, research-worker reviewed except in fast', () => {
   const file = parse(fs.readFileSync(path.join(CONFIG_DIR, 'verification.yaml'), 'utf8')).verification.modes;
   for (const modes of [DEFAULTS.verification.modes, file]) {
-    assert.deepEqual(modes.fast.independent_review, { min_complexity: 11, risks: ['high'] });
-    assert.deepEqual(modes.balanced.independent_review, { min_complexity: 5, risks: ['high'] });
-    assert.deepEqual(modes.thorough.independent_review, { min_complexity: 3, risks: ['medium', 'high'] });
-    assert.deepEqual(modes.maximum.independent_review, { min_complexity: 1, risks: ['low', 'medium', 'high'] });
+    assert.deepEqual(modes.fast.independent_review, { min_complexity: 11, risks: ['high'], roles: [] });
+    assert.deepEqual(modes.balanced.independent_review, { min_complexity: 5, risks: ['high'], roles: ['research-worker'] });
+    assert.deepEqual(modes.thorough.independent_review, { min_complexity: 3, risks: ['medium', 'high'], roles: ['research-worker'] });
+    assert.deepEqual(modes.maximum.independent_review, { min_complexity: 1, risks: ['low', 'medium', 'high'], roles: ['research-worker'] });
   }
 });
 
@@ -215,4 +215,17 @@ test('regression: isolation, command timeout, regression command, setup commands
   assert.match(bad((c) => { c.security.command_env_allow = [1]; }), /security\.command_env_allow must be a list of non-empty strings/);
   assert.match(bad((c) => { c.security.protected_paths = '.env'; }), /security\.protected_paths must be a list/);
   assert.equal(bad((c) => { c.execution.isolation = 'none'; c.verification.regression_command = 'npm test'; c.verification.setup_commands = ['npm ci']; }), '');
+});
+
+test('verification.modes.<mode>.independent_review.roles must be a list of role names; unknown roles warn', () => {
+  const c = loadConfig();
+  assert.deepEqual(c.verification.modes.balanced.independent_review.roles, ['research-worker']);
+  assert.deepEqual(c.verification.modes.fast.independent_review.roles, []);
+  const bad = JSON.parse(JSON.stringify(c));
+  bad.verification.modes.balanced.independent_review.roles = 'research-worker';
+  assert.ok(validateConfig(bad).errors.includes('verification.modes.balanced.independent_review.roles must be a list of role names'));
+  bad.verification.modes.balanced.independent_review.roles = ['no-such-worker'];
+  const r = validateConfig(bad);
+  assert.equal(r.ok, true);
+  assert.ok(r.warnings.some((w) => /unknown role "no-such-worker"/.test(w)));
 });
