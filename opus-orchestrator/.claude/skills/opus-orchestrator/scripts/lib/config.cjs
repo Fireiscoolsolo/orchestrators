@@ -41,10 +41,10 @@ const DEFAULTS = {
     // Files the project's .gitignore ignores count as generated in a git checkout as well.
     generated_artifacts: ['coverage/', '.nyc_output/', '.pytest_cache/', '**/__pycache__/', '**/*.pyc'],
     modes: {
-      fast: { max_parallel: 3, independent_review: { min_complexity: 11, risks: ['high'] }, regression: 'never', final_audit: false, reviewers_high_risk: 1 },
-      balanced: { max_parallel: null, independent_review: { min_complexity: 5, risks: ['high'] }, regression: 'risky', final_audit: false, reviewers_high_risk: 1 },
-      thorough: { max_parallel: null, independent_review: { min_complexity: 3, risks: ['medium', 'high'] }, regression: 'always', final_audit: true, reviewers_high_risk: 1 },
-      maximum: { max_parallel: null, independent_review: { min_complexity: 1, risks: ['low', 'medium', 'high'] }, regression: 'always', final_audit: true, reviewers_high_risk: 2 },
+      fast: { max_parallel: 3, independent_review: { min_complexity: 11, risks: ['high'], roles: [] }, regression: 'never', final_audit: false, reviewers_high_risk: 1 },
+      balanced: { max_parallel: null, independent_review: { min_complexity: 5, risks: ['high'], roles: ['research-worker'] }, regression: 'risky', final_audit: false, reviewers_high_risk: 1 },
+      thorough: { max_parallel: null, independent_review: { min_complexity: 3, risks: ['medium', 'high'], roles: ['research-worker'] }, regression: 'always', final_audit: true, reviewers_high_risk: 1 },
+      maximum: { max_parallel: null, independent_review: { min_complexity: 1, risks: ['low', 'medium', 'high'], roles: ['research-worker'] }, regression: 'always', final_audit: true, reviewers_high_risk: 2 },
     },
   },
   context: {
@@ -145,6 +145,17 @@ function validateConfig(config) {
   if (ver.generated_artifacts !== undefined && !stringList(ver.generated_artifacts)) errors.push('verification.generated_artifacts must be a list of non-empty paths or globs');
   if (stringList(ver.generated_artifacts) && ver.generated_artifacts.some((g) => /^(\*\*\/?|\*|\.\/?|\/)$/.test(g.trim()))) {
     errors.push('verification.generated_artifacts must not cover the whole project (that would accept any change a command makes)');
+  }
+
+  const vmodes = isPlain(ver.modes) ? ver.modes : {};
+  for (const [name, vm] of Object.entries(vmodes)) {
+    const rl = isPlain(vm) && isPlain(vm.independent_review) ? vm.independent_review.roles : undefined;
+    if (rl === undefined) continue;
+    if (!Array.isArray(rl) || !rl.every((x) => typeof x === 'string' && x.trim() !== '')) {
+      errors.push(`verification.modes.${name}.independent_review.roles must be a list of role names`);
+    } else if (isPlain(sec('routing').roles)) {
+      for (const r of rl) if (!(r in sec('routing').roles)) warnings.push(`verification.modes.${name}.independent_review.roles names unknown role ${JSON.stringify(r)}`);
+    }
   }
 
   const secu = sec('security');

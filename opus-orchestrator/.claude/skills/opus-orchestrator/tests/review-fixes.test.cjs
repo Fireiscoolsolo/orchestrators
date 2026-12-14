@@ -149,3 +149,39 @@ test('a clean checkout whose only changes are generated artifacts is removed, no
   assert.deepEqual(left, []);
   assert.equal(H.g(p.dir, 'worktree', 'list').includes('verify-A-001'), false, 'the registration was pruned');
 });
+
+// Tidewire run 20261214-054031-3510: reviewers of a shared-workspace research task got an
+// evidence file holding only its header, because a read-only task changes no file.
+function researchToReviewing(p) {
+  p.ok(['init', 'Research evidence']);
+  p.plan([H.spec('R-001', { assigned_role: 'research-worker', complexity: 5, authorized_files: [], acceptance_criteria: ['the findings name the bridge'], verification_commands: [] })]);
+  p.ok(['next']);
+  p.write('.opus-inbox/reports/R-001-a1.md', 'FINDING: the bridge is mautrix-signal\n');
+  p.ok(['result', 'R-001', '--stdin'], { input: H.report('R-001', { summary: 'Full findings are in .opus-inbox/reports/R-001-a1.md.' }) });
+  p.ok(['check', 'R-001', '--name', 'sources', '--result', 'pass', '--note', 'lead read the sources']);
+  p.ok(['verify', 'R-001']);
+  assert.equal(p.status('R-001'), 'REVIEWING');
+}
+
+test('regression: a shared-workspace read-only task pins the worker report and the report file it names', () => {
+  const p = H.project();
+  researchToReviewing(p);
+  p.ok(['review-package', 'R-001']);
+  const d = p.task('R-001').review_dispatches[0];
+  const pinned = fs.readFileSync(path.join(p.dir, ...d.evidence.split('/')), 'utf8');
+  assert.match(pinned, /Full findings are in \.opus-inbox\/reports\/R-001-a1\.md/, 'the recorded result report is pinned');
+  assert.match(pinned, /=== \.opus-inbox\/reports\/R-001-a1\.md\nFINDING: the bridge is mautrix-signal/, 'the report file the worker named is pinned');
+});
+
+test('regression: review-package refuses when there is nothing to pin, instead of sending a blank evidence file', () => {
+  const p = H.project();
+  researchToReviewing(p);
+  const t = p.task('R-001');
+  fs.rmSync(path.join(p.dir, ...t.result.report_file.split('/')));
+  fs.rmSync(path.join(p.dir, '.opus-inbox', 'reports', 'R-001-a1.md'));
+  const out = p.refused(['review-package', 'R-001']);
+  assert.match(out, /no review package for R-001/);
+  assert.match(out, /NEXT:/);
+  assert.equal(p.task('R-001').review_packages || 0, 0, 'no package was recorded');
+  assert.equal(fs.existsSync(path.join(p.runDir(), 'packages', 'R-001-review-1.evidence.txt')), false, 'no blank evidence file was written');
+});

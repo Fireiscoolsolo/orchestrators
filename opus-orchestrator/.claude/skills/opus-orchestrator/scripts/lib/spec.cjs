@@ -144,7 +144,39 @@ function defaultRisk(complexity, securitySensitive) {
  * Validates a parsed task specification and normalizes the defaults of
  * DESIGN.md 3.1. Returns spec: null when there are errors.
  */
-function validateSpec(raw, { config } = {}) {
+/** Pure absolute-path normalizer (this module may not use node:path): forward slashes, no . or .., Windows drives lower-cased. */
+function normAbs(p, windows) {
+  let s = p.replace(/\\/g, '/');
+  if (windows && /^\/[A-Za-z]\//.test(s)) s = `${s[1]}:${s.slice(2)}`; // Git Bash /c/x
+  const segs = [];
+  for (const seg of s.split('/')) {
+    if (seg === '..') segs.length > 1 && segs.pop();
+    else if (seg !== '.' && (seg !== '' || !segs.length)) segs.push(seg);
+  }
+  const out = segs.join('/') || '/';
+  return windows ? out.toLowerCase() : out;
+}
+
+/**
+ * Absolute paths in a command that lie outside projectDir: Windows drive paths (C:\x, C:/x), Git
+ * Bash drive paths (/c/x) and POSIX paths with at least two segments (so a cmd switch like /c is
+ * not one). /dev/ is a device, not a file. A path outside the project may be gone later, so the
+ * evidence of the command cannot be reproduced.
+ */
+function outsidePaths(cmd, projectDir) {
+  const windows = /^[A-Za-z]:[\\/]/.test(projectDir);
+  const dir = normAbs(projectDir, windows).replace(/\/$/, '');
+  const out = [];
+  for (const m of cmd.matchAll(/(?:^|[\s"'=(<>|])((?:[A-Za-z]:[\\/]|\/(?!\/))[^\s"'<>|;&)]*)/g)) {
+    const p = m[1];
+    if (p.startsWith('/') && (!/^\/[^/]+\/./.test(p) || p.startsWith('/dev/'))) continue;
+    const n = normAbs(p, windows);
+    if (n !== dir && !n.startsWith(`${dir}/`)) out.push(p);
+  }
+  return out;
+}
+
+function validateSpec(raw, { config, projectDir } = {}) {
   const errors = [];
   const warnings = [];
   if (!isPlainObject(raw)) {
@@ -267,6 +299,7 @@ function validateSpec(raw, { config } = {}) {
   for (const cmd of verificationCommands) {
     const res = security.checkCommandSafety(cmd, extraUnsafe);
     if (!res.safe) errors.push(`unsafe verification command ${JSON.stringify(cmd)}: ${res.reason}`);
+    if (projectDir) for (const p of outsidePaths(cmd, projectDir)) warnings.push(`verification command uses ${p}, which is outside the project; the evidence cannot be reproduced once it is gone (copy the file into the project)`);
   }
   const constraints = stringList(raw, 'constraints', errors);
   const toolPermissions = stringList(raw, 'tool_permissions', errors);

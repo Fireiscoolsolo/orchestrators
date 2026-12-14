@@ -115,6 +115,21 @@ test('contract: the quality gate rejects incomplete or unsafe specifications', (
   assert.match(errs({ objective: '' }), /objective/);
 });
 
+test('contract: a verification command with an absolute path outside the project warns (not an error) and names the path', () => {
+  const root = path.resolve(os.tmpdir(), 'fo-contract-root');
+  const fwd = (p) => p.split(path.sep).join('/');
+  const inside = `${fwd(root)}/docs/REQ.md`;
+  const outside = `${fwd(path.parse(root).root)}scratch/claude/s/1/scratchpad/REQ.md`;
+  const res = V.validateContract(contract({ verification_commands: [`node checks/cmp.js docs/REQ.md ${inside}`, `node checks/cmp.js docs/REQ.md ${outside}`] }), { root });
+  assert.deepEqual(res.errors, []);
+  const hits = res.warnings.filter((w) => /outside the project/.test(w));
+  assert.equal(hits.length, 1, JSON.stringify(res.warnings));
+  assert.ok(hits[0].includes(outside), 'the warning names the path');
+  assert.ok(!hits[0].includes(inside));
+  const posix = V.validateContract(contract({ verification_commands: ['node t.js > /dev/null', 'cmd /c dir'] }), { root });
+  assert.equal(posix.warnings.filter((w) => /outside the project/.test(w)).length, 0, 'devices and switches are not file paths');
+});
+
 test('contract: warnings for vague criteria and unknown fields; "Label: detail" items stay text', () => {
   const res = V.validateContract(contract({ acceptance_criteria: ['everything works correctly'], extra_field: 1, verification: [{ 'Check failure paths': 'invalid tokens rejected' }] }));
   assert.deepEqual(res.errors, []);
@@ -307,7 +322,18 @@ test('routing: review policy scales with mode and risk', () => {
   assert.equal(ind({ complexity_score: 2 }, 'maximum'), 1);
   assert.equal(ind({ complexity_score: 2, security_sensitive: true }, 'maximum'), 2);
   assert.equal(ind({ complexity_score: 2, assigned_role: 'orchestrator' }, 'fast'), 1, 'no self-approval');
-  assert.equal(ind({ assigned_role: 'research-worker', file_scope: undefined, verification_commands: [] }, 'maximum'), 0);
+});
+
+test('routing: research follows the mode review rules, plus one independent review in balanced when risk is not low', () => {
+  const research = (o) => Object.assign({ assigned_role: 'research-worker', file_scope: undefined, verification_commands: [] }, o);
+  const rv = (o, mode) => R.route(valid(o), cfg, mode, null).review;
+  const medium = rv(research({ risk_level: 'medium' }), 'balanced');
+  assert.equal(medium.independent, 1);
+  assert.match(medium.reason, /research/);
+  assert.equal(rv(research({ risk_level: 'low' }), 'balanced').independent, 0);
+  assert.ok(rv(research({ risk_level: 'low' }), 'maximum').independent >= 1);
+  assert.equal(rv(research({ security_sensitive: true }), 'fast').independent, 1);
+  assert.equal(R.reviewPolicy(valid(research({ risk_level: 'high' })), 'maximum', 'review-worker').independent, 0, 'a review is not reviewed again');
 });
 
 test('routing: observed outcomes adjust routing only with enough samples', () => {

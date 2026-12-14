@@ -426,3 +426,16 @@ test('spec.cjs is pure: no I/O, clock, randomness or process access', () => {
   const s = spec.validateSpec(base()).spec;
   assert.deepEqual(spec.newTaskRecord(s, null, NOW), spec.newTaskRecord(s, null, NOW));
 });
+
+test('verification_commands with an absolute path outside the project warn (not refuse); inside paths do not', () => {
+  const projectDir = path.resolve(require('node:os').tmpdir(), 'oo-spec-project');
+  const fwd = (p) => p.split(path.sep).join('/');
+  const inside = `${fwd(projectDir)}/docs/REQ.md`;
+  const outside = `${fwd(path.parse(projectDir).root)}scratch/claude/s/1/scratchpad/REQ.md`;
+  const r = spec.validateSpec(base({ verification_commands: [`cmp docs/REQ.md ${inside}`, `cmp docs/REQ.md ${outside}`] }), { projectDir });
+  assert.equal(r.ok, true);
+  const hits = r.warnings.filter((w) => /outside the project/.test(w));
+  assert.equal(hits.length, 1, JSON.stringify(r.warnings));
+  assert.ok(hits[0].includes(outside), 'the warning names the path');
+  assert.equal(spec.validateSpec(base({ verification_commands: ['cmd /c dir', 'node t.js > /dev/null'] }), { projectDir }).warnings.filter((w) => /outside the project/.test(w)).length, 0, 'switches and /dev/null are not paths');
+});

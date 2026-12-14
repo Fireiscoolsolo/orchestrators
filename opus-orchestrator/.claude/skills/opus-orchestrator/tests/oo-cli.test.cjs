@@ -366,3 +366,11 @@ test('status --json emits valid JSON with tasks, budget and next actions', () =>
   assert.ok(Array.isArray(obj.next_actions) && obj.next_actions[0].startsWith('oo next'));
   assert.equal(obj.context.level, 'unknown');
 });
+
+test('oo plan warns, naming the task and the path, when a verification command reads a file outside the project', () => {
+  const p = H.project();
+  p.ok(['init', 'Outside paths']);
+  const outside = `${path.parse(p.dir).root.split(path.sep).join('/')}scratch/session/scratchpad/REQ.md`;
+  const out = p.plan([H.spec('A-001', { verification_commands: [`node -e "1" ${outside}`] })]);
+  assert.match(out, new RegExp(`A-001: verification command uses ${outside.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}, which is outside the project`));
+});

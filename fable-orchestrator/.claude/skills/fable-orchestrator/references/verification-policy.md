@@ -21,7 +21,7 @@ Choose the least that gives the confidence the task needs. More agent calls are 
 | Moderate feature | targeted tests, type check or build if the project has one, diff, criteria |
 | High-risk or security-sensitive | targeted and integration tests, failure paths, an independent review, the regression command on the merged result |
 
-Put the commands in the contract's `verification_commands`. Prefer the narrowest command that would fail if the task were wrong; leave the full suite to `integration.regression_command`, which runs on the merged result according to the mode.
+Put the commands in the contract's `verification_commands`. Keep every file a command reads inside the project: `fo plan` warns about an absolute path outside it (for example a session scratchpad), because evidence that depends on a file that is later gone cannot be reproduced. Prefer the narrowest command that would fail if the task were wrong; leave the full suite to `integration.regression_command`, which runs on the merged result according to the mode.
 
 ## What `fo verify` does
 
@@ -72,6 +72,8 @@ A rejection needs at least one specific finding or one unmet criterion; that fin
 ## Independent review
 
 When the plan shows `orchestrator + N independent`, `fo review-package <ID>` produces the prompt for a `review-worker`: candidate commit and tree, base commit, changed files, diff, recorded verification evidence, and the report shape. Read pinned files with `git show <candidate>:<path>` from the project repository. The temporary verification checkout is normally removed. The reviewer is read-only and did not write the change. Submit its unchanged report with `fo review <ID> --agent-id <reviewer's host ID> --stdin`. Use the identity from the host completion metadata. The report must match the dispatch UUID, task attempt, required perspective, and candidate. A rejection sends the task to CORRECTION_REQUIRED. Two required perspectives need two different reviewer identities, both different from the implementation worker.
+
+A research task changes no files; its output is the `findings` list of its report. When the report has findings, `fo review-package` writes them to `evidence/<ID>-review-<dispatch>.findings.md`, records that file's SHA-256 in the dispatch, and points the reviewer at it under "Findings to verify (unverified author claims)". A read-only task with neither findings nor changed files is refused (`NOTHING_TO_REVIEW`): reject it yourself and ask for the findings with `fo correct`. Which tasks need an independent review, research included, is in `routing-policy.md` ("Review requirements by mode").
 
 An abandoned, failed, superseded, or completed dispatch cannot submit another review. Use the explicit reviewer reconciliation procedure in `recovery-policy.md` for a lost reviewer. Replacement does not bypass independent review.
 

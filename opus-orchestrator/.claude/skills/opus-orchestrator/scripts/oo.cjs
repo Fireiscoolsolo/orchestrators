@@ -899,7 +899,7 @@ function cmdPlan(env, a) {
     const specs = [];
     raws.forEach((raw, i) => {
       const label = isPlain(raw) && typeof raw.task_id === 'string' ? raw.task_id : `specification ${i + 1}`;
-      const v = specLib.validateSpec(raw, { config: ctx.cfg });
+      const v = specLib.validateSpec(raw, { config: ctx.cfg, projectDir: ctx.paths.projectDir });
       const hints = mappingHints(raw);
       for (const e of v.errors) errors.push(`${label}: ${e}`);
       for (const h of hints) errors.push(`${label}: ${h}`);
@@ -1774,10 +1774,48 @@ function pinnedReviewEvidence(ctx, t, n) {
       lines.push(text.length > room ? `${text.slice(0, room)}\n(truncated at 2 MB)` : text);
       total += Math.min(text.length, room);
     }
-  } else {
-    lines.push(c.kind === 'readonly' ? 'Read-only task: no file was changed; review its report and the verification evidence.' : 'No change: the candidate is the integration head the task was dispatched with.');
+  } else if (c.kind !== 'readonly') {
+    lines.push('No change: the candidate is the integration head the task was dispatched with.');
+  }
+  if ((c.kind === 'readonly' || c.kind === 'shared') && !Object.keys(c.files || {}).length) handBackEvidence(ctx, t, lines, protectedPaths);
+  if (lines.length === 2) {
+    refuse(`no review package for ${t.task_id}`, `${t.task_id} changed no file and its hand-back (the result report and any report file it names) cannot be read, so the reviewer would get an evidence file with no body`,
+      `record your own gate with verdict request_changes (oo review ${t.task_id} --stdin, reviewer orchestrator) so the worker hands its findings back again`);
   }
   return writeRunFile(ctx.env, ctx.run.run_id, `packages/${t.task_id}-review-${n}.evidence.txt`, lines.join('\n') + '\n');
+}
+
+/**
+ * A task that changed no file is judged by what it handed back: the result report oo recorded and
+ * any inbox report file the worker named in it. Same protected-path and 2 MB rules as file content.
+ */
+function handBackEvidence(ctx, t, lines, protectedPaths) {
+  const report = t.result && t.result.report_file;
+  if (!report) return;
+  const inboxReports = `${relProject(ctx.env, path.join(ctx.paths.inboxDir, 'reports'))}/`;
+  const files = [report];
+  let total = 0;
+  for (let i = 0; i < files.length; i += 1) {
+    const f = files[i];
+    const abs = absProject(ctx.env, f);
+    let st;
+    try { st = fs.lstatSync(abs); } catch (_) { continue; }
+    if (!st.isFile()) continue; // a symlink could point outside the project
+    lines.push(`=== ${f}`);
+    if (security.isProtectedPath(f, protectedPaths)) { lines.push('(protected path: content not included)'); continue; }
+    const buf = fs.readFileSync(abs);
+    if (buf.includes(0)) { lines.push(`(binary, ${buf.length} bytes)`); continue; }
+    const room = 2 * 1024 * 1024 - total;
+    if (room <= 0) { lines.push('(not included: the evidence file reached 2 MB; read the file itself)'); continue; }
+    const text = buf.toString('utf8');
+    lines.push(text.length > room ? `${text.slice(0, room)}\n(truncated at 2 MB)` : text);
+    total += Math.min(text.length, room);
+    // shortcut: only project-relative forward-slash names are found; widen if workers write absolute paths
+    if (i === 0) {
+      const esc = inboxReports.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      for (const m of text.matchAll(new RegExp(`${esc}[\\w.-]*\\w`, 'g'))) if (!files.includes(m[0])) files.push(m[0]); // ends on a word character: not a sentence's period
+    }
+  }
 }
 
 function cmdReviewPackage(env, a) {

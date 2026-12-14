@@ -188,7 +188,8 @@ function finalReport(run, tasks, { now, budgetCheck } = {}) {
       const extra = t.status === 'FAILED' && t.failure ? `; failure ${t.failure.kind}: ${t.failure.reason}`
         : t.status === 'BLOCKED' && t.block ? `; blocked ${t.block.kind}: ${t.block.reason}`
           : t.status === 'CANCELLED' ? `; cancelled: ${((t.history || []).filter((h) => h.to === 'CANCELLED').pop() || {}).reason || ''}` : '';
-      L.push(`- ${t.task_id} ${t.title}: ${ver}; ${intText}; review rounds ${t.review_round || 0}; attempts ${t.attempts || 0}${extra}`);
+      const reviews = (t.evidence && t.evidence.reviews) || [];
+      L.push(`- ${t.task_id} ${t.title}: ${ver}; ${intText}; reviews ${reviews.length} (independent ${reviews.filter((r) => r.independent).length}); correction rounds ${t.review_round || 0}; attempts ${t.attempts || 0}${extra}`);
     }
     L.push('');
   }
