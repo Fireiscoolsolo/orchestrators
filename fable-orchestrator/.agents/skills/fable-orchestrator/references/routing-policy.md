@@ -76,8 +76,8 @@ light -> standard -> capable -> lead -> lead_oversight -> orchestrator implement
 | Mode | Independent review-worker approvals required |
 |---|---|
 | fast | 1 when high-risk or security-sensitive, else 0 |
-| balanced | 1 when high-risk, security-sensitive or score 7+, else 0 |
+| balanced | 1 when high-risk, security-sensitive or score 7+; 1 for research whose risk is above low; else 0 |
 | thorough | 1 when score 5+ or risk above low, else 0 |
-| maximum | 1 for every change; 2 with distinct perspectives (correctness, security) when high-risk or security-sensitive |
+| maximum | 1 for every task; 2 with distinct perspectives (correctness, security) when high-risk or security-sensitive |
 
-The orchestrator's own review is required in every mode. Work the orchestrator implemented itself always needs one independent approval. Read-only tasks need none.
+The orchestrator's own review is required in every mode. Work the orchestrator implemented itself always needs one independent approval. Research tasks follow the same table, because later decisions (which service to use, which license applies) build on their findings. Review tasks need none: reviewing a review adds nothing.

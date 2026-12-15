@@ -693,3 +693,50 @@ test('an invalid submitted graph keeps the whole accepted plan intact', () => {
   assert.deepEqual(stateOf(run), before);
   assert.deepEqual(fs.readdirSync(run.tasks), []);
 });
+
+/** A research task with risk medium (one independent review in balanced mode), verified by a manual check. */
+function researchToReviewing(dir) {
+  const run = start(dir, 'Research the bridges');
+  putContract(run, contract('R-001', { title: 'Research bridges', objective: 'Find which bridge carries Signal', risk_level: 'medium', assigned_role: 'research-worker',
+    file_scope: undefined, acceptance_criteria: ['names the bridge with a source'], verification: ['read the sources'] }));
+  ok(dir, ['plan']);
+  const spec = next(dir).specs[0];
+  ok(dir, ['started', 'R-001']);
+  const rep = path.join(tmp('fo-rep-'), 'report.yaml');
+  fs.writeFileSync(rep, yaml.dump({ task_id: 'R-001', attempt_id: spec.attempt_id, status: 'implemented', summary: 'found it', files_changed: [],
+    findings: ['mautrix-signal bridges Signal (https://docs.mau.fi/bridges/go/signal/)'], verification: { tests_run: false, tests_passed: null, build_passed: null }, known_issues: [] }));
+  ok(dir, ['report', 'R-001', '--file', rep]);
+  ok(dir, ['check', 'R-001', '--name', 'sources', '--result', 'pass', '--note', 'read the cited page']);
+  assert.match(ok(dir, ['verify', 'R-001']), /1 independent review\(s\) required first/);
+  return run;
+}
+
+for (const kind of ['git', 'shared']) {
+  test(`review package of a research task pins its findings in a recorded evidence file (${kind})`, () => {
+    const dir = kind === 'git' ? mkRepo() : tmp('fo-plain-');
+    const run = researchToReviewing(dir);
+    const pkg = ok(dir, ['review-package', 'R-001']);
+    const [d] = currentTask(dir, 'R-001').review_dispatches;
+    assert.ok(d.findings && d.findings.file && /^[0-9a-f]{64}$/.test(d.findings.sha256), 'the findings file and its SHA-256 are in the dispatch');
+    const file = path.join(run.runDir, d.findings.file);
+    const text = fs.readFileSync(file, 'utf8');
+    assert.match(text, /Findings to verify \(unverified author claims\)/);
+    assert.match(text, /mautrix-signal bridges Signal \(https:\/\/docs\.mau\.fi\/bridges\/go\/signal\/\)/);
+    assert.equal(require('crypto').createHash('sha256').update(text).digest('hex'), d.findings.sha256);
+    assert.ok(pkg.includes(file), 'the reviewer is pointed at the findings file');
+    assert.match(pkg, /Findings to verify \(unverified author claims\)/);
+  });
+}
+
+test('review package of a read-only task with neither findings nor changed files is refused', () => {
+  const dir = tmp('fo-plain-');
+  const run = researchToReviewing(dir);
+  const file = path.join(run.runDir, 'state.json');
+  const st = JSON.parse(fs.readFileSync(file, 'utf8'));
+  for (const a of st.tasks['R-001'].attempts) if (a.report) a.report.findings = [];
+  fs.writeFileSync(file, JSON.stringify(st));
+  const r = fo(dir, ['review-package', 'R-001']);
+  assert.equal(r.code, 2);
+  assert.match(r.err, /NOTHING_TO_REVIEW/);
+  assert.deepEqual(currentTask(dir, 'R-001').review_dispatches || [], [], 'no dispatch was issued');
+});

@@ -1,6 +1,6 @@
 # Fable Orchestrator
 
-Fable Orchestrator turns multi-step software requests into task contracts, routes them to workers, and tracks verification, review, corrections, and delivery. Version 1.2.0 is an experimental release for supervised use in trusted repositories.
+Fable Orchestrator turns multi-step software requests into task contracts, routes them to workers, and tracks verification, review, corrections, and delivery. Version 1.2.1 is an experimental release for supervised use in trusted repositories.
 
 ## Install
 

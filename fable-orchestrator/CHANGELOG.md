@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.2.1 - 2026-12-15
+
+Research review fixes, matching Opus Orchestrator 1.1.2. In a real research-heavy planning run with the sister skill, research on legal and account-ban risk was approved without an independent reviewer, and the reviewer that did run had nothing to read.
+
+- Research tasks never got an independent review, in any mode, because `reviewPolicy` exempted every read-only role. `research-worker` now follows the mode rules (fast: high-risk or security-sensitive; balanced: those or complexity 7+; thorough: complexity 5+ or risk above low; maximum: always), and balanced mode adds one independent review for research whose `risk_level` is above low. `review-worker` stays exempt.
+- The review package never showed the reviewer the research itself: a research task changes no files, and only its summary reached the reviewer. When the report has `findings`, `fo review-package` writes them to `evidence/<ID>-review-<dispatch>.findings.md`, records its SHA-256 in the dispatch, and points the reviewer at it under "Findings to verify (unverified author claims)". A read-only task with neither findings nor changed files is refused (`NOTHING_TO_REVIEW`).
+- `validateContract` warns when a verification command uses an absolute path outside the project (for example a session scratchpad), because its evidence cannot be reproduced once the file is gone. `fo plan` and `fo amend` show the warning; the contract is still accepted.
+- A regression test covers shared-workspace delivery after a later task re-integrates a file an earlier task changed (it already behaved correctly).
+- The project folder now carries its MIT `LICENSE` file, so the zip includes it.
+
 ## v1.2.0 - 2026-11-22
 
 Audit repairs (2026-11-21):
