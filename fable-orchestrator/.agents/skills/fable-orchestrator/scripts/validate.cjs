@@ -7,6 +7,7 @@
  * CLI: node validate.cjs contract <file> [<file>...]
  */
 const fs = require('fs');
+const path = require('path');
 const yaml = require('./miniyaml.cjs');
 const { FACTORS, MODEL_RANK, scoreFromFactors } = require('./routing.cjs');
 const { matchPath } = require('./dependency_scheduler.cjs');
@@ -99,7 +100,25 @@ function modelAlias(v) {
 
 const bool3 = (v) => (v === true ? true : v === false ? false : null);
 
-function validateContract(raw) {
+/**
+ * Absolute paths in a command that lie outside root: Windows drive paths (C:\\x, C:/x), Git Bash
+ * drive paths (/c/x) and POSIX paths of two or more segments (a cmd switch such as /c is not one).
+ * /dev/ is a device. A file outside the project may be gone later, so the evidence cannot be reproduced.
+ */
+function outsidePaths(cmd, root) {
+  const out = [];
+  for (const m of cmd.matchAll(/(?:^|[\s"'=(<>|])((?:[A-Za-z]:[\\/]|\/(?!\/))[^\s"'<>|;&)]*)/g)) {
+    let p = m[1];
+    if (p.startsWith('/') && (!/^\/[^/]+\/./.test(p) || p.startsWith('/dev/'))) continue;
+    if (process.platform === 'win32' && /^\/[A-Za-z]\//.test(p)) p = `${p[1]}:${p.slice(2)}`;
+    const rel = path.relative(root, path.resolve(p));
+    if (rel.startsWith('..') || path.isAbsolute(rel)) out.push(m[1]);
+  }
+  return out;
+}
+
+/** opts.root: the project root; with it, commands that use files outside the project warn. */
+function validateContract(raw, opts = {}) {
   const errors = [];
   const warnings = [];
   if (!isObj(raw)) return { errors: ['contract must be a YAML mapping'], warnings, contract: null };
@@ -173,6 +192,7 @@ function validateContract(raw) {
   for (const cmd of c.verification_commands) {
     const why = dangerousCommand(cmd);
     if (why) errors.push(`verification_commands: "${cmd}" refused (${why}); such operations need explicit user authorization and are never run as verification`);
+    if (opts.root) for (const p of outsidePaths(cmd, opts.root)) warnings.push(`verification_commands: "${cmd}" uses ${p}, which is outside the project; the evidence cannot be reproduced once it is gone (copy the file into the project)`);
   }
   if (writer && !c.verification_commands.length) warnings.push('no verification_commands: approval will rest on recorded manual checks only');
   c.inputs = strList(raw.inputs, 'inputs', errors);

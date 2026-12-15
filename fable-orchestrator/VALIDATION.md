@@ -1,5 +1,16 @@
 # Validation
 
+## v1.2.1 research review fixes, 2026-12-15
+
+Readiness classification: **Experimental**, unchanged. Executed on Windows with Node.js 26.12.1 and Git 2.56.0.windows.4.
+
+| Check | Passed | Failed | Skipped |
+| --- | ---: | ---: | ---: |
+| Claude skill layout (`scripts/run-tests.cjs`, 11 files) | 145 | 0 | 0 |
+| Codex preview layout | 145 | 0 | 0 |
+
+Each fix has a test that failed against the unrepaired code before the change: research review by mode and risk in `scripts/tests/unit.test.cjs`, the outside-path contract warning in `scripts/tests/unit.test.cjs`, and the pinned findings file (git and shared projects) and the `NOTHING_TO_REVIEW` refusal in `scripts/tests/cli.test.cjs`. The two layouts again have identical executable sources and tests. Workers and reviewers are simulated; no live model run validated this version.
+
 ## v1.2.0 audit repair, 2026-11-21
 
 Readiness classification: **Experimental**, unchanged. Executed on Windows with Node.js 26.12.1 and Git 2.56.0.windows.4.
