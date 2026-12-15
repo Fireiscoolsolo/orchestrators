@@ -1,6 +1,6 @@
 # Opus Orchestrator
 
-Version 1.1.1, released as [Opus Orchestrator v1.1.1](https://github.com/Fireiscoolsolo/orchestrators/releases/tag/opus-v1.1.1).
+Version 1.1.2, released as [Opus Orchestrator v1.1.2](https://github.com/Fireiscoolsolo/orchestrators/releases/tag/opus-v1.1.2).
 
 See the [installation instructions, usage, verification status, and limitations](.claude/skills/opus-orchestrator/README.md). The skill directory contains its scripts, five agent definitions, configuration, templates, tests, and deterministic demonstration fixtures.
 
